@@ -1,0 +1,6 @@
+allowBuilds:
+  '@parcel/watcher': false
+  bcrypt: false
+  esbuild: false
+minimumReleaseAgeExclude:
+  - '@nestjs/microservices@11.2.13'
