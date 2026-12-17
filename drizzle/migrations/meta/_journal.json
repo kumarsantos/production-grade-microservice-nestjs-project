@@ -36,6 +36,13 @@
       "when": 1797448844930,
       "tag": "0004_tough_zarek",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797490420846,
+      "tag": "0005_icy_northstar",
+      "breakpoints": true
     }
   ]
 }

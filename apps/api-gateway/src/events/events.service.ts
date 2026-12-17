@@ -1,13 +1,7 @@
-import {
-  HttpException,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { isAxiosError } from 'axios';
-import { firstValueFrom } from 'rxjs';
 import { CreateEventDto, SERVICES_PORT, UpdateEventDto } from '@app/common';
+import { forwardUpstreamRequest } from '../common/upstream-request.util';
 
 @Injectable()
 export class EventsService {
@@ -16,144 +10,104 @@ export class EventsService {
 
   constructor(private readonly httpService: HttpService) {}
 
-  async createEvent(
+  createEvent(
     data: CreateEventDto,
     userId: string,
     userRole: string,
   ): Promise<any> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.post<any>(`${this.eventServiceUrl}`, data, {
-          headers: {
-            'x-user-id': userId,
-            'x-user-role': userRole,
-          },
-        }),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
+    return forwardUpstreamRequest(
+      this.httpService.post<any>(`${this.eventServiceUrl}`, data, {
+        headers: {
+          'x-user-id': userId,
+          'x-user-role': userRole,
+        },
+      }),
+      this.logger,
+      'Events',
+    );
   }
 
-  async updateEvent(
+  updateEvent(
     data: UpdateEventDto,
     eventId: string,
     userId: string,
     userRole: string,
   ): Promise<any> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.put<any>(`${this.eventServiceUrl}/${eventId}`, data, {
+    return forwardUpstreamRequest(
+      this.httpService.put<any>(`${this.eventServiceUrl}/${eventId}`, data, {
+        headers: {
+          'x-user-id': userId,
+          'x-user-role': userRole,
+        },
+      }),
+      this.logger,
+      'Events',
+    );
+  }
+
+  cancelEvent(eventId: string, userId: string, userRole: string): Promise<any> {
+    return forwardUpstreamRequest(
+      this.httpService.post<any>(
+        `${this.eventServiceUrl}/${eventId}/cancel`,
+        {},
+        {
           headers: {
             'x-user-id': userId,
             'x-user-role': userRole,
           },
-        }),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
+        },
+      ),
+      this.logger,
+      'Events',
+    );
   }
 
-  async cancelEvent(
+  publishEvent(
     eventId: string,
     userId: string,
     userRole: string,
   ): Promise<any> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.post<any>(
-          `${this.eventServiceUrl}/${eventId}/cancel`,
-          {},
-          {
-            headers: {
-              'x-user-id': userId,
-              'x-user-role': userRole,
-            },
-          },
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
-  }
-
-  async publishEvent(
-    eventId: string,
-    userId: string,
-    userRole: string,
-  ): Promise<any> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.post<any>(
-          `${this.eventServiceUrl}/${eventId}/publish`,
-          {},
-          {
-            headers: {
-              'x-user-id': userId,
-              'x-user-role': userRole,
-            },
-          },
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
-  }
-
-  async findAll(): Promise<any[]> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.get<any[]>(`${this.eventServiceUrl}`),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
-  }
-
-  async findMyEvents(userId: string): Promise<any[]> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.get<any[]>(`${this.eventServiceUrl}/my-events`, {
+    return forwardUpstreamRequest(
+      this.httpService.post<any>(
+        `${this.eventServiceUrl}/${eventId}/publish`,
+        {},
+        {
           headers: {
             'x-user-id': userId,
+            'x-user-role': userRole,
           },
-        }),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
+        },
+      ),
+      this.logger,
+      'Events',
+    );
   }
 
-  async findOneById(eventId: string): Promise<any> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.get<any>(`${this.eventServiceUrl}/${eventId}`),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
+  findAll(): Promise<any[]> {
+    return forwardUpstreamRequest(
+      this.httpService.get<any[]>(`${this.eventServiceUrl}`),
+      this.logger,
+      'Events',
+    );
   }
 
-  private handleError(error: unknown): never {
-    if (isAxiosError(error) && error.response) {
-      throw new HttpException(
-        error.response.data as string | Record<string, unknown>,
-        error.response.status,
-      );
-    }
+  findMyEvents(userId: string): Promise<any[]> {
+    return forwardUpstreamRequest(
+      this.httpService.get<any[]>(`${this.eventServiceUrl}/my-events`, {
+        headers: {
+          'x-user-id': userId,
+        },
+      }),
+      this.logger,
+      'Events',
+    );
+  }
 
-    const message = error instanceof Error ? error.message : String(error);
-    const stack = error instanceof Error ? error.stack : undefined;
-    this.logger.error(`Auth HTTP client error: ${message}`, stack);
-
-    throw new ServiceUnavailableException('Auth service is unavailable');
+  findOneById(eventId: string): Promise<any> {
+    return forwardUpstreamRequest(
+      this.httpService.get<any>(`${this.eventServiceUrl}/${eventId}`),
+      this.logger,
+      'Events',
+    );
   }
 }

@@ -1,36 +1,18 @@
 import { CreateEventDto, UpdateEventDto } from '@app/common';
 import { DatabaseService, Event, events, NewEvent } from '@app/database';
-import { KAFKA_SERVICE, KAFKA_TOPICS } from '@app/kafka';
-import {
-  ForbiddenException,
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-  NotFoundException,
-  OnModuleInit,
-} from '@nestjs/common';
-import { ClientKafka } from '@nestjs/microservices';
+import { KAFKA_TOPICS } from '@app/kafka';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { firstValueFrom } from 'rxjs';
+import { EventAccessPolicy } from './event-access.policy';
+import { EventKafkaPublisher } from './event-kafka.publisher';
 
 @Injectable()
-export class EventServiceService implements OnModuleInit {
-  private readonly logger = new Logger(EventServiceService.name);
-
+export class EventServiceService {
   constructor(
-    @Inject(KAFKA_SERVICE) private readonly kafkaClient: ClientKafka,
     private readonly dbService: DatabaseService,
+    private readonly accessPolicy: EventAccessPolicy,
+    private readonly kafkaPublisher: EventKafkaPublisher,
   ) {}
-
-  onModuleInit(): void {
-    this.kafkaClient.connect().catch((err: unknown) => {
-      const message = err instanceof Error ? err.message : String(err);
-      this.logger.warn(
-        `Kafka broker unavailable (${message}). The service will keep serving requests.`,
-      );
-    });
-  }
 
   async createEvent(
     payload: CreateEventDto,
@@ -45,7 +27,7 @@ export class EventServiceService implements OnModuleInit {
       })
       .returning();
 
-    await this.publishKafkaEvent(
+    await this.kafkaPublisher.publish(
       KAFKA_TOPICS.EVENT_CREATED,
       {
         eventId: event.id,
@@ -86,7 +68,7 @@ export class EventServiceService implements OnModuleInit {
     userRole: string,
   ): Promise<Event> {
     const event = await this.findOne(eventId);
-    this.assertCanModify(event, userId, userRole, 'update');
+    this.accessPolicy.assertCanModify(event, userId, userRole, 'update');
 
     const { date, ...rest } = updatePayload;
     const [updated] = await this.dbService.dbClient
@@ -99,7 +81,7 @@ export class EventServiceService implements OnModuleInit {
       .where(eq(events.id, eventId))
       .returning();
 
-    await this.publishKafkaEvent(
+    await this.kafkaPublisher.publish(
       KAFKA_TOPICS.EVENT_UPDATED,
       {
         eventId: updated.id,
@@ -118,7 +100,7 @@ export class EventServiceService implements OnModuleInit {
     userRole: string,
   ): Promise<Event> {
     const event = await this.findOne(eventId);
-    this.assertCanModify(event, userId, userRole, 'publish');
+    this.accessPolicy.assertCanModify(event, userId, userRole, 'publish');
 
     const [published] = await this.dbService.dbClient
       .update(events)
@@ -126,7 +108,6 @@ export class EventServiceService implements OnModuleInit {
       .where(eq(events.id, eventId))
       .returning();
 
-    // Consider emitting an EVENT_PUBLISHED topic here if downstream services need it.
     return published;
   }
 
@@ -136,7 +117,7 @@ export class EventServiceService implements OnModuleInit {
     userRole: string,
   ): Promise<Event> {
     const event = await this.findOne(eventId);
-    this.assertCanModify(event, userId, userRole, 'cancel');
+    this.accessPolicy.assertCanModify(event, userId, userRole, 'cancel');
 
     const [cancelled] = await this.dbService.dbClient
       .update(events)
@@ -144,7 +125,7 @@ export class EventServiceService implements OnModuleInit {
       .where(eq(events.id, eventId))
       .returning();
 
-    await this.publishKafkaEvent(
+    await this.kafkaPublisher.publish(
       KAFKA_TOPICS.EVENT_CANCELLED,
       {
         eventId: cancelled.id,
@@ -163,34 +144,5 @@ export class EventServiceService implements OnModuleInit {
       .select()
       .from(events)
       .where(eq(events.organizerId, organizerId));
-  }
-
-  private assertCanModify(
-    event: Event,
-    userId: string,
-    userRole: string,
-    action: 'update' | 'publish' | 'cancel',
-  ): void {
-    if (event.organizerId !== userId && userRole !== 'ADMIN') {
-      throw new ForbiddenException(
-        `You are not authorized to ${action} this event`,
-      );
-    }
-  }
-
-  private async publishKafkaEvent(
-    topic: string,
-    payload: Record<string, unknown>,
-    errorMessage: string,
-  ): Promise<void> {
-    try {
-      await firstValueFrom(this.kafkaClient.emit(topic, payload));
-    } catch (error: unknown) {
-      this.logger.error(
-        errorMessage,
-        error instanceof Error ? error.stack : String(error),
-      );
-      throw new InternalServerErrorException(errorMessage);
-    }
   }
 }

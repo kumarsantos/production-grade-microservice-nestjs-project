@@ -9,12 +9,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { EventsService } from './events.service';
-import { CreateEventDto, RequestUser, UpdateEventDto } from '@app/common';
+import { CreateEventDto, UpdateEventDto } from '@app/common';
+import type { AuthenticatedRequest } from '@app/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-
-interface AuthenticatedRequest {
-  user: RequestUser;
-}
 
 @Controller('events')
 export class EventsController {

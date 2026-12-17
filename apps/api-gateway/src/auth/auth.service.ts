@@ -1,38 +1,15 @@
-import {
-  HttpException,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { isAxiosError } from 'axios';
-import { firstValueFrom } from 'rxjs';
-import { LoginDto, RegisterDto, SERVICES_PORT } from '@app/common';
-
-export interface AuthRegisterResponse {
-  message: string;
-  user: {
-    id: string;
-    email: string;
-    username: string;
-  };
-}
-export interface AuthLoginResponse {
-  access_token: string;
-  refresh_token: string;
-  user: {
-    id: string;
-    email: string;
-    username: string;
-    role: string;
-  };
-}
-
-export interface UserProfileResponse {
-  id: string;
-  email: string;
-  username: string;
-}
+import {
+  AuthLoginResponse,
+  AuthLogoutResponse,
+  AuthRegisterResponse,
+  LoginDto,
+  RegisterDto,
+  SERVICES_PORT,
+  UserProfileResponse,
+} from '@app/common';
+import { forwardUpstreamRequest } from '../common/upstream-request.util';
 
 @Injectable()
 export class AuthService {
@@ -41,66 +18,64 @@ export class AuthService {
 
   constructor(private readonly httpService: HttpService) {}
 
-  async register(data: RegisterDto): Promise<AuthRegisterResponse> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.post<AuthRegisterResponse>(
-          `${this.authServiceUrl}/register`,
-          data,
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
+  register(data: RegisterDto): Promise<AuthRegisterResponse> {
+    return forwardUpstreamRequest(
+      this.httpService.post<AuthRegisterResponse>(
+        `${this.authServiceUrl}/register`,
+        data,
+      ),
+      this.logger,
+      'Auth',
+    );
   }
 
-  async login(data: LoginDto): Promise<AuthLoginResponse> {
-    try {
-      const response = await firstValueFrom(
-        this.httpService.post<AuthLoginResponse>(
-          `${this.authServiceUrl}/login`,
-          data,
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
+  login(data: LoginDto): Promise<AuthLoginResponse> {
+    return forwardUpstreamRequest(
+      this.httpService.post<AuthLoginResponse>(
+        `${this.authServiceUrl}/login`,
+        data,
+      ),
+      this.logger,
+      'Auth',
+    );
   }
 
-  async getProfile(token: string): Promise<UserProfileResponse> {
+  refresh(refreshToken: string): Promise<AuthLoginResponse> {
+    return forwardUpstreamRequest(
+      this.httpService.post<AuthLoginResponse>(
+        `${this.authServiceUrl}/refresh`,
+        { refreshToken },
+      ),
+      this.logger,
+      'Auth',
+    );
+  }
+
+  logout(refreshToken: string): Promise<AuthLogoutResponse> {
+    return forwardUpstreamRequest(
+      this.httpService.post<AuthLogoutResponse>(
+        `${this.authServiceUrl}/logout`,
+        { refreshToken },
+      ),
+      this.logger,
+      'Auth',
+    );
+  }
+
+  getProfile(token: string): Promise<UserProfileResponse> {
     const authHeader = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
 
-    try {
-      const response = await firstValueFrom(
-        this.httpService.get<UserProfileResponse>(
-          `${this.authServiceUrl}/profile`,
-          {
-            headers: {
-              Authorization: authHeader,
-            },
+    return forwardUpstreamRequest(
+      this.httpService.get<UserProfileResponse>(
+        `${this.authServiceUrl}/profile`,
+        {
+          headers: {
+            Authorization: authHeader,
           },
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.handleError(error);
-    }
-  }
-
-  private handleError(error: unknown): never {
-    if (isAxiosError(error) && error.response) {
-      throw new HttpException(
-        error.response.data as string | Record<string, unknown>,
-        error.response.status,
-      );
-    }
-
-    const message = error instanceof Error ? error.message : String(error);
-    const stack = error instanceof Error ? error.stack : undefined;
-    this.logger.error(`Auth HTTP client error: ${message}`, stack);
-
-    throw new ServiceUnavailableException('Auth service is unavailable');
+        },
+      ),
+      this.logger,
+      'Auth',
+    );
   }
 }
