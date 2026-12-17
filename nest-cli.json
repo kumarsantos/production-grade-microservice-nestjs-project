@@ -46,7 +46,18 @@
       "entryFile": "index",
       "sourceRoot": "libs/database/src",
       "compilerOptions": {
+        "webpack": false,
         "tsConfigPath": "libs/database/tsconfig.lib.json"
+      }
+    },
+    "event-service": {
+      "type": "application",
+      "root": "apps/event-service",
+      "entryFile": "main",
+      "sourceRoot": "apps/event-service/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/event-service/tsconfig.app.json",
+        "webpackConfigPath": "apps/event-service/webpack.config.js"
       }
     },
     "kafka": {

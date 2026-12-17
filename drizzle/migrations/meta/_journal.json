@@ -22,6 +22,20 @@
       "when": 1797414465283,
       "tag": "0002_last_network",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797419066374,
+      "tag": "0003_bumpy_wallop",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797448844930,
+      "tag": "0004_tough_zarek",
+      "breakpoints": true
     }
   ]
 }

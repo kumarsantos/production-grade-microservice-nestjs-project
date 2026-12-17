@@ -1,6 +1,6 @@
 export interface IUser {
   id: string;
-  name: string;
+  username: string;
   email: string;
   password: string;
   createdAt: Date;
@@ -9,4 +9,10 @@ export interface IUser {
 
 export interface IAuthUser extends Pick<IUser, 'id' | 'email'> {
   role: string[];
+}
+
+export interface RequestUser {
+  userId: string;
+  email: string;
+  role: string;
 }

@@ -1,3 +1,4 @@
+import '@app/common/load-env';
 import { NestFactory } from '@nestjs/core';
 import { AuthServiceModule } from './auth-service.module';
 import { SERVICES_PORT } from '@app/common';

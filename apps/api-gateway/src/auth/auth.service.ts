@@ -91,7 +91,10 @@ export class AuthService {
 
   private handleError(error: unknown): never {
     if (isAxiosError(error) && error.response) {
-      throw new HttpException(error.response.data, error.response.status);
+      throw new HttpException(
+        error.response.data as string | Record<string, unknown>,
+        error.response.status,
+      );
     }
 
     const message = error instanceof Error ? error.message : String(error);
