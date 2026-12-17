@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { CustomThrottle } from './custom-throttle.decorator';
-import { ThrottleModule } from './throttle.module';
+import { ThrottleModule } from '../modules/throttle/throttle.module';
 
 @Controller()
 class ThrottleTestController {

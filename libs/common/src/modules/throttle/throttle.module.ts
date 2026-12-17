@@ -5,7 +5,7 @@ import {
   ThrottlerModule,
   type ThrottlerModuleOptions,
 } from '@nestjs/throttler';
-import { getPositiveIntegerConfig } from '../utils/config.util';
+import { getPositiveIntegerConfig } from '../../utils/config.util';
 
 @Module({
   imports: [
