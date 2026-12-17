@@ -10,17 +10,10 @@ export class EventsService {
 
   constructor(private readonly httpService: HttpService) {}
 
-  createEvent(
-    data: CreateEventDto,
-    userId: string,
-    userRole: string,
-  ): Promise<any> {
+  createEvent(data: CreateEventDto, accessToken: string): Promise<any> {
     return forwardUpstreamRequest(
       this.httpService.post<any>(`${this.eventServiceUrl}`, data, {
-        headers: {
-          'x-user-id': userId,
-          'x-user-role': userRole,
-        },
+        headers: this.authorizationHeaders(accessToken),
       }),
       this.logger,
       'Events',
@@ -30,31 +23,24 @@ export class EventsService {
   updateEvent(
     data: UpdateEventDto,
     eventId: string,
-    userId: string,
-    userRole: string,
+    accessToken: string,
   ): Promise<any> {
     return forwardUpstreamRequest(
       this.httpService.put<any>(`${this.eventServiceUrl}/${eventId}`, data, {
-        headers: {
-          'x-user-id': userId,
-          'x-user-role': userRole,
-        },
+        headers: this.authorizationHeaders(accessToken),
       }),
       this.logger,
       'Events',
     );
   }
 
-  cancelEvent(eventId: string, userId: string, userRole: string): Promise<any> {
+  cancelEvent(eventId: string, accessToken: string): Promise<any> {
     return forwardUpstreamRequest(
       this.httpService.post<any>(
         `${this.eventServiceUrl}/${eventId}/cancel`,
         {},
         {
-          headers: {
-            'x-user-id': userId,
-            'x-user-role': userRole,
-          },
+          headers: this.authorizationHeaders(accessToken),
         },
       ),
       this.logger,
@@ -62,20 +48,13 @@ export class EventsService {
     );
   }
 
-  publishEvent(
-    eventId: string,
-    userId: string,
-    userRole: string,
-  ): Promise<any> {
+  publishEvent(eventId: string, accessToken: string): Promise<any> {
     return forwardUpstreamRequest(
       this.httpService.post<any>(
         `${this.eventServiceUrl}/${eventId}/publish`,
         {},
         {
-          headers: {
-            'x-user-id': userId,
-            'x-user-role': userRole,
-          },
+          headers: this.authorizationHeaders(accessToken),
         },
       ),
       this.logger,
@@ -91,12 +70,10 @@ export class EventsService {
     );
   }
 
-  findMyEvents(userId: string): Promise<any[]> {
+  findMyEvents(accessToken: string): Promise<any[]> {
     return forwardUpstreamRequest(
       this.httpService.get<any[]>(`${this.eventServiceUrl}/my-events`, {
-        headers: {
-          'x-user-id': userId,
-        },
+        headers: this.authorizationHeaders(accessToken),
       }),
       this.logger,
       'Events',
@@ -109,5 +86,11 @@ export class EventsService {
       this.logger,
       'Events',
     );
+  }
+
+  private authorizationHeaders(accessToken: string): {
+    Authorization: string;
+  } {
+    return { Authorization: `Bearer ${accessToken}` };
   }
 }

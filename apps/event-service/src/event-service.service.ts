@@ -2,7 +2,7 @@ import { CreateEventDto, UpdateEventDto } from '@app/common';
 import { DatabaseService, Event, events, NewEvent } from '@app/database';
 import { KAFKA_TOPICS } from '@app/kafka';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { EventAccessPolicy } from './event-access.policy';
 import { EventKafkaPublisher } from './event-kafka.publisher';
 
@@ -53,6 +53,19 @@ export class EventServiceService {
       .select()
       .from(events)
       .where(eq(events.id, eventId));
+
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
+
+    return event;
+  }
+
+  async findPublishedOne(eventId: string): Promise<Event> {
+    const [event] = await this.dbService.dbClient
+      .select()
+      .from(events)
+      .where(and(eq(events.id, eventId), eq(events.status, 'PUBLISHED')));
 
     if (!event) {
       throw new NotFoundException('Event not found');

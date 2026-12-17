@@ -2,25 +2,29 @@ import {
   Body,
   Controller,
   Get,
-  Headers,
   Param,
   ParseUUIDPipe,
   Post,
   Put,
+  Request,
+  UseGuards,
 } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
 import { EventServiceService } from './event-service.service';
 import { CreateEventDto, UpdateEventDto } from '@app/common';
+import type { AuthenticatedRequest } from '@app/common';
 
 @Controller()
 export class EventServiceController {
   constructor(private readonly eventServiceService: EventServiceService) {}
 
   @Post()
+  @UseGuards(AuthGuard('jwt'))
   createEvent(
     @Body() payload: CreateEventDto,
-    @Headers('x-user-id') organizerId: string,
+    @Request() req: AuthenticatedRequest,
   ) {
-    return this.eventServiceService.createEvent(payload, organizerId);
+    return this.eventServiceService.createEvent(payload, req.user.userId);
   }
 
   @Get()
@@ -29,45 +33,54 @@ export class EventServiceController {
   }
 
   @Get('my-events')
-  findMyEvents(@Headers('x-user-id') userId: string) {
-    return this.eventServiceService.findMyEvents(userId);
+  @UseGuards(AuthGuard('jwt'))
+  findMyEvents(@Request() req: AuthenticatedRequest) {
+    return this.eventServiceService.findMyEvents(req.user.userId);
   }
 
   @Get(':id')
   findEventById(@Param('id', ParseUUIDPipe) eventId: string) {
-    return this.eventServiceService.findOne(eventId);
+    return this.eventServiceService.findPublishedOne(eventId);
   }
 
   @Put(':id')
+  @UseGuards(AuthGuard('jwt'))
   updateEvent(
     @Body() payload: UpdateEventDto,
-    @Headers('x-user-id') organizerId: string,
-    @Headers('x-user-role') userRole: string,
+    @Request() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) eventId: string,
   ) {
     return this.eventServiceService.update(
       eventId,
       payload,
-      organizerId,
-      userRole,
+      req.user.userId,
+      req.user.role,
     );
   }
 
   @Post(':id/publish')
+  @UseGuards(AuthGuard('jwt'))
   publishEvent(
     @Param('id', ParseUUIDPipe) eventId: string,
-    @Headers('x-user-id') userId: string,
-    @Headers('x-user-role') userRole: string,
+    @Request() req: AuthenticatedRequest,
   ) {
-    return this.eventServiceService.publish(eventId, userId, userRole);
+    return this.eventServiceService.publish(
+      eventId,
+      req.user.userId,
+      req.user.role,
+    );
   }
 
   @Post(':id/cancel')
+  @UseGuards(AuthGuard('jwt'))
   cancelEvent(
     @Param('id', ParseUUIDPipe) eventId: string,
-    @Headers('x-user-id') userId: string,
-    @Headers('x-user-role') userRole: string,
+    @Request() req: AuthenticatedRequest,
   ) {
-    return this.eventServiceService.cancel(eventId, userId, userRole);
+    return this.eventServiceService.cancel(
+      eventId,
+      req.user.userId,
+      req.user.role,
+    );
   }
 }

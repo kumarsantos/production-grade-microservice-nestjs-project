@@ -1,8 +1,8 @@
 import {
-  ACCESS_TOKEN_COOKIE,
   JwtPayload,
   RequestUser,
-  getCookie,
+  getAccessTokenFromRequest,
+  getJwtSecret,
 } from '@app/common';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
@@ -14,11 +14,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor() {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
-        (request: Request) => getCookie(request, ACCESS_TOKEN_COOKIE) ?? null,
-        ExtractJwt.fromAuthHeaderAsBearerToken(),
+        (request: Request) => getAccessTokenFromRequest(request) ?? null,
       ]),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET!,
+      algorithms: ['HS256'],
+      secretOrKey: getJwtSecret(),
     });
   }
 

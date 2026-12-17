@@ -3,14 +3,17 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Req,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import { getAccessTokenFromRequest } from '@app/common';
 import { EventsService } from './events.service';
 import { CreateEventDto, UpdateEventDto } from '@app/common';
-import type { AuthenticatedRequest } from '@app/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('events')
@@ -19,50 +22,40 @@ export class EventsController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  createEvent(
-    @Body() payload: CreateEventDto,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    return this.eventService.createEvent(
-      payload,
-      req.user.userId,
-      req.user.role,
-    );
+  createEvent(@Body() payload: CreateEventDto, @Req() req: Request) {
+    return this.eventService.createEvent(payload, this.requireToken(req));
   }
 
   @Put(':id')
   @UseGuards(JwtAuthGuard)
   updateEvent(
-    @Param('id') eventId: string,
+    @Param('id', ParseUUIDPipe) eventId: string,
     @Body() payload: UpdateEventDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: Request,
   ) {
     return this.eventService.updateEvent(
       payload,
       eventId,
-      req.user.userId,
-      req.user.role,
+      this.requireToken(req),
     );
   }
 
   @Post(':id/publish')
   @UseGuards(JwtAuthGuard)
-  publishEvent(@Param('id') eventId: string, @Req() req: AuthenticatedRequest) {
-    return this.eventService.publishEvent(
-      eventId,
-      req.user.userId,
-      req.user.role,
-    );
+  publishEvent(
+    @Param('id', ParseUUIDPipe) eventId: string,
+    @Req() req: Request,
+  ) {
+    return this.eventService.publishEvent(eventId, this.requireToken(req));
   }
 
   @Post(':id/cancel')
   @UseGuards(JwtAuthGuard)
-  cancelEvent(@Param('id') eventId: string, @Req() req: AuthenticatedRequest) {
-    return this.eventService.cancelEvent(
-      eventId,
-      req.user.userId,
-      req.user.role,
-    );
+  cancelEvent(
+    @Param('id', ParseUUIDPipe) eventId: string,
+    @Req() req: Request,
+  ) {
+    return this.eventService.cancelEvent(eventId, this.requireToken(req));
   }
 
   @Get()
@@ -72,12 +65,20 @@ export class EventsController {
 
   @Get('my-events')
   @UseGuards(JwtAuthGuard)
-  getMyEvents(@Req() req: AuthenticatedRequest) {
-    return this.eventService.findMyEvents(req.user.userId);
+  getMyEvents(@Req() req: Request) {
+    return this.eventService.findMyEvents(this.requireToken(req));
   }
 
   @Get(':id')
-  getEventById(@Param('id') eventId: string) {
+  getEventById(@Param('id', ParseUUIDPipe) eventId: string) {
     return this.eventService.findOneById(eventId);
+  }
+
+  private requireToken(request: Request): string {
+    const token = getAccessTokenFromRequest(request);
+    if (!token) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return token;
   }
 }

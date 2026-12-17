@@ -76,7 +76,8 @@
       "entryFile": "main",
       "sourceRoot": "apps/tickets-service/src",
       "compilerOptions": {
-        "tsConfigPath": "apps/tickets-service/tsconfig.app.json"
+        "tsConfigPath": "apps/tickets-service/tsconfig.app.json",
+        "webpackConfigPath": "apps/tickets-service/webpack.config.js"
       }
     }
   }

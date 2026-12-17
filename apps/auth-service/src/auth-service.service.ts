@@ -20,6 +20,9 @@ import {
 import { AuthEventsService } from './auth-events.service';
 import { TokenService } from './token.service';
 
+const DUMMY_PASSWORD_HASH =
+  '$2b$10$jf5CKdQe/v634YlTM/OF5.s1rlckl/SH6kL1muYd/TzxnrMvX5ziC';
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -106,9 +109,10 @@ export class AuthService {
         .where(eq(users.email, normalizedEmail))
         .limit(1);
 
-      const passwordMatches = user
-        ? await bcrypt.compare(password, user.password)
-        : false;
+      const passwordMatches = await bcrypt.compare(
+        password,
+        user?.password ?? DUMMY_PASSWORD_HASH,
+      );
 
       if (!user || !passwordMatches) {
         throw new UnauthorizedException('Invalid credentials!');

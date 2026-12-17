@@ -14,11 +14,11 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
-  ACCESS_TOKEN_COOKIE,
   LoginDto,
   REFRESH_TOKEN_COOKIE,
   RegisterDto,
   clearAuthCookies,
+  getAccessTokenFromRequest,
   getCookie,
   setAuthCookies,
 } from '@app/common';
@@ -74,7 +74,7 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const refreshToken = getCookie(req, REFRESH_TOKEN_COOKIE);
     if (refreshToken) {
-      await this.authService.logout(refreshToken).catch(() => undefined);
+      await this.authService.logout(refreshToken);
     }
 
     clearAuthCookies(res);
@@ -84,12 +84,10 @@ export class AuthController {
   @Get('profile')
   @UseGuards(JwtAuthGuard)
   getUserProfile(@Req() req: Request) {
-    const cookieToken = getCookie(req, ACCESS_TOKEN_COOKIE);
-    const header = req.headers.authorization;
-    const bearerToken = header?.startsWith('Bearer ')
-      ? header.slice('Bearer '.length)
-      : undefined;
-
-    return this.authService.getProfile(cookieToken ?? bearerToken ?? '');
+    const token = getAccessTokenFromRequest(req);
+    if (!token) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.authService.getProfile(token);
   }
 }
